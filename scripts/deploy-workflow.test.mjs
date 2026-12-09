@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { URL } from 'node:url';
 import { isCurrentMainCommit } from './check-current-main.mjs';
 
 const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const firebase = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
+
+test('Hosting publishes no application files that could bypass the authenticated function', () => {
+  const publicDirectory = new URL(`../${firebase.hosting.public}/`, import.meta.url);
+  assert.deepEqual(
+    readdirSync(publicDirectory).filter((name) => !name.startsWith('.')),
+    [],
+  );
+  assert.deepEqual(firebase.hosting.rewrites, [
+    {
+      source: '**',
+      function: { functionId: 'protectedApp', region: 'us-central1', pinTag: true },
+    },
+  ]);
+  assert.match(workflow, /--only functions:protectedApp,hosting/);
+  assert.ok(firebase.functions.predeploy.includes('node scripts/prepare-functions.mjs'));
+});
 
 test('only successful main push verification can reach the deployment job', () => {
   assert.match(
