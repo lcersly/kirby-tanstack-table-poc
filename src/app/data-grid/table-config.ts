@@ -217,7 +217,7 @@ export const PRESETS: Record<PresetId, Partial<TableConfig>> = {
   mvp: {
     showPayeeNames: true,
     container: 'card',
-    detailMode: 'side-full',
+    detailMode: 'inline',
     cellSelection: false,
     inlineEdit: true,
     density: 'standard',
