@@ -1,6 +1,5 @@
 import { signal, Component, DestroyRef, ElementRef, EventEmitter, HostBinding, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { CardComponent, CardHeaderComponent } from '@kirbydesign/designsystem/card';
-import { CheckboxComponent } from '@kirbydesign/designsystem/checkbox';
 import { ButtonComponent, ButtonSize } from '@kirbydesign/designsystem/button';
 import { HeaderComponent, HeaderActionsDirective } from '@kirbydesign/designsystem/header';
 import { SectionHeaderComponent } from '@kirbydesign/designsystem/section-header';
@@ -9,6 +8,7 @@ import { IconComponent } from '@kirbydesign/designsystem/icon';
 import { ItemComponent } from '@kirbydesign/designsystem/item';
 import { ListComponent, ListItemTemplateDirective } from '@kirbydesign/designsystem/list';
 import { MenuComponent } from '@kirbydesign/designsystem/menu';
+import { ApproveCheckModalComponent } from './approve-check-modal';
 import { COMPONENT_PROPS, ModalController } from '@kirbydesign/designsystem/modal';
 import { PageTitleComponent } from '@kirbydesign/designsystem/page';
 import {
@@ -37,7 +37,6 @@ import { Container, Density, TableConfigService } from './table-config';
 export type DetailPresentation = 'panel' | 'modal' | 'page';
 
 /** Detaljevisning af en betaling. Grupperne vises som kort, der følger tabellens ramme (canvas, hævet eller optegnet kort). */
-const CHECK_ORDER: RecipientCheck[] = ['Match', 'Tæt match', 'Ikke muligt', 'Anden udbyder', 'Modtagertjek fravalgt', 'Intet match'];
 
 const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
   Match: '450px',
@@ -53,7 +52,6 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
   imports: [
     CardComponent,
     CardHeaderComponent,
-    CheckboxComponent,
     HeaderActionsDirective,
     HeaderComponent,
     SectionHeaderComponent,
@@ -101,7 +99,7 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
             }
             <ng-template kirbyHeaderActions>
               <div class="header-actions">
-                <button kirby-button attentionLevel="1" [disabled]="!canApproveSelected(p)" (click)="service.approve(p)">
+                <button kirby-button attentionLevel="1" [disabled]="!canApprove(p)" (click)="approve(p)">
                   Godkend
                 </button>
                 <kirby-menu [buttonSize]="ButtonSize.MD" placement="bottom-start" aria-label="Flere handlinger">
@@ -132,42 +130,7 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
         </div>
       </section>
 
-      @if (p.payees) {
-        <section class="group">
-          <kirby-section-header>
-            <h4 heading>Modtagertjek</h4>
-            <span detail>Vælg for at godkende</span>
-            <kirby-checkbox
-              slot="end"
-              size="xs"
-              [checked]="allChecked(p)"
-              [indeterminate]="someChecked(p)"
-              (checkedChange)="toggleAll(p, $event)"
-              aria-label="Vælg alle svar"
-            ></kirby-checkbox>
-          </kirby-section-header>
-          <div class="group-card check-groups">
-            @for (g of checkGroups(p); track g.check) {
-              <kirby-item>
-                <span slot="start" class="match-icon" [class]="checkColor[g.check]">
-                  <kirby-icon [name]="checkIcon[g.check]"></kirby-icon>
-                </span>
-                <div class="payee-text">
-                  <div class="kirby-text-normal">{{ g.check }}</div>
-                  <div class="payee-detail">{{ g.count }} {{ g.count === 1 ? 'modtager' : 'modtagere' }} • {{ formatAmount(g.amount) }}</div>
-                </div>
-                <kirby-checkbox
-                  slot="end"
-                  size="xs"
-                  [checked]="!deselected().has(g.check)"
-                  (checkedChange)="toggleCheck(g.check, $event)"
-                  [attr.aria-label]="g.check"
-                ></kirby-checkbox>
-              </kirby-item>
-            }
-          </div>
-        </section>
-      } @else {
+      @if (!p.payees) {
       <section class="group">
         <kirby-card
           class="match"
@@ -183,8 +146,13 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
             <span class="match-icon" [class]="checkColor[shownCheck(p)]">
               <kirby-icon [name]="checkIcon[shownCheck(p)]"></kirby-icon>
             </span>
-            <span class="match-text">{{ p.payees ? payeeText : checkText[shownCheck(p)] }}</span>
-            <button kirby-button size="sm" attentionLevel="3">Læs mere</button>
+            <span class="match-text">
+              @if (!p.payees && shownCheck(p) === 'Tæt match') {
+                Det angivne modtagernavn <strong>{{ p.recipient }}</strong> matcher delvist med ejeren på det angivne kontonummer
+              } @else {
+                {{ p.payees ? payeeText : checkText[shownCheck(p)] }}
+              }
+            </span>
           </div>
         </kirby-card>
       </section>
@@ -311,11 +279,10 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
       background-color: var(--toolbar-base);
       min-height: var(--kirby-spacing-xxxl);
       padding: 0 var(--kirby-spacing-s);
-      border-bottom: 1px solid transparent;
-      transition: background-color 50ms linear;
+      border-bottom: var(--kirby-stroke-xs) solid transparent;
+      transition: border-color 50ms linear;
       &.scrolled {
-        background-color: color-mix(in srgb, var(--kirby-black) 1.1%, var(--toolbar-base));
-        border-bottom-color: var(--kirby-medium);
+        border-bottom-color: var(--kirby-color-border-base-silent);
         transition-duration: var(--kirby-transition-duration-quick);
       }
       @media (min-width: 768px) {
@@ -378,6 +345,10 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
       gap: var(--kirby-spacing-s);
       padding: var(--kirby-spacing-s) var(--kirby-spacing-m);
     }
+    .payees kirby-item,
+    .payees .match-icon {
+      cursor: pointer;
+    }
     .match-icon {
       display: inline-flex;
       align-items: center;
@@ -431,11 +402,6 @@ const MODAL_HEIGHTS: Record<RecipientCheck, string> = {
     .status-detail {
       font-size: var(--kirby-font-size-xs);
       color: var(--kirby-text-color-semi-dark);
-    }
-    // Knappen har kortets modsatte flade: grå på hvidt kort, hvid på lysegråt kort
-    .match-body button[kirby-button] {
-      --kirby-button-background-color: var(--kirby-semi-light);
-      --kirby-button-color: var(--kirby-black);
     }
     .match-text {
       flex: 1;
@@ -535,45 +501,25 @@ export class PaymentDetailComponent implements OnChanges {
     return p.payees?.filter((x) => !this.removed().has(x.number));
   }
 
-  /** Svar, der er fravalgt til godkendelse. Intet match er fravalgt fra start. */
-  readonly deselected = signal<Set<RecipientCheck>>(new Set<RecipientCheck>(['Intet match']));
-
-  checkGroups(p: Payment) {
-    const groups = new Map<RecipientCheck, { check: RecipientCheck; count: number; amount: number }>();
-    for (const x of this.visiblePayees(p) ?? []) {
-      const g = groups.get(x.recipientCheck) ?? { check: x.recipientCheck, count: 0, amount: 0 };
-      g.count++;
-      g.amount += x.amount;
-      groups.set(x.recipientCheck, g);
+  /** Lønbetalinger godkendes altid via dialogen med sammentælling af svar fra tjek af beløbsmodtager */
+  approve(p: Payment) {
+    const payees = this.visiblePayees(p);
+    if (!payees || payees.every((x) => x.recipientCheck === 'Modtagertjek fravalgt')) {
+      this.service.approve(p);
+      return;
     }
-    return [...groups.values()].sort((a, b) => CHECK_ORDER.indexOf(a.check) - CHECK_ORDER.indexOf(b.check));
-  }
-
-  toggleCheck(check: RecipientCheck, on: boolean) {
-    this.deselected.update((s) => {
-      const n = new Set(s);
-      if (on) n.delete(check);
-      else n.add(check);
-      return n;
-    });
-  }
-
-  allChecked(p: Payment) {
-    return this.checkGroups(p).every((g) => !this.deselected().has(g.check));
-  }
-
-  someChecked(p: Payment) {
-    const n = this.checkGroups(p).filter((g) => !this.deselected().has(g.check)).length;
-    return n > 0 && n < this.checkGroups(p).length;
-  }
-
-  toggleAll(p: Payment, on: boolean) {
-    this.deselected.set(on ? new Set() : new Set(this.checkGroups(p).map((g) => g.check)));
-  }
-
-  /** Godkend er kun mulig, når mindst ét svar er valgt (ved lønbetalinger). */
-  canApproveSelected(p: Payment) {
-    return canApprove(p) && (!p.payees || this.checkGroups(p).some((g) => !this.deselected().has(g.check)));
+    this.modal.showModal(
+      {
+        component: ApproveCheckModalComponent,
+        flavor: 'modal',
+        size: 'medium',
+        customHeight: '820px',
+        componentProps: { items: payees, unit: { one: 'modtager', many: 'modtagere' } },
+      },
+      (confirmed?: boolean) => {
+        if (confirmed) this.service.approve(p);
+      },
+    );
   }
 
   flagLevel(check: RecipientCheck) {

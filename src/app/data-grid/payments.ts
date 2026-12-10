@@ -63,8 +63,9 @@ export const ACTIONABLE_STATUSES: PaymentStatus[] = [
 
 export const EDITABLE_STATUSES: PaymentStatus[] = [...ACTIONABLE_STATUSES, 'Fejl', 'Stoppet'];
 
+// Klare betalinger afventer betalingsdatoen og kan ikke godkendes, men kan stoppes og redigeres
 export function canApprove(p: Payment): boolean {
-  return ACTIONABLE_STATUSES.includes(p.status);
+  return ACTIONABLE_STATUSES.includes(p.status) && p.status !== 'Klar';
 }
 
 export function canStop(p: Payment): boolean {
@@ -311,11 +312,11 @@ export function formatAmount(amount: number): string {
 }
 
 export const CHECK_TEXTS: Record<RecipientCheck, string> = {
-  Match: 'Modtagers navn svarer til registreret kontoejer',
-  'Tæt match': 'Modtagers navn ligner registreret kontoejer',
-  'Intet match': 'Modtagers navn svarer ikke til registreret kontoejer',
-  'Ikke muligt': 'Modtagertjek kunne ikke gennemføres',
-  'Modtagertjek fravalgt': 'Der er ikke foretaget modtagertjek',
+  Match: 'Det angivne modtagernavn matcher med ejeren på det angivne kontonummer',
+  'Tæt match': 'Det angivne modtagernavn matcher delvist med ejeren på det angivne kontonummer',
+  'Intet match': 'Det angivne modtagernavn matcher ikke med ejeren på det angivne kontonummer',
+  'Ikke muligt': 'Tjek af beløbsmodtager kan ikke gennemføres',
+  'Modtagertjek fravalgt': 'Tjek af beløbsmodtager er inaktiveret',
   'Anden udbyder': 'Modtagers bank understøtter ikke modtagertjek',
 };
 

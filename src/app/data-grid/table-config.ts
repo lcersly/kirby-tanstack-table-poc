@@ -63,7 +63,7 @@ export type StatusStyle = 'flag' | 'text';
 export type NoActionStatusStyle = 'text' | 'outline';
 export type ActionsForce = 'auto' | 'icon' | 'full';
 export type CheckStyle = 'flag' | 'avatar';
-export type DetailMode = 'none' | 'modal' | 'side-modal' | 'side-nonmodal' | 'inline' | 'page';
+export type DetailMode = 'none' | 'modal' | 'side-modal' | 'side-nonmodal' | 'side-full' | 'inline' | 'page';
 export type Container = 'canvas' | 'card' | 'stroked-card';
 export type DeliveryCard = 'outlined' | 'elevated';
 export type CheckboxSize = 'md' | 'xs';
@@ -129,6 +129,8 @@ export interface TableConfig {
   showPayeeNames: boolean;
   /** Vis betalinger, hvor modtagers bank ikke understøtter modtagertjek (Anden udbyder). */
   showOtherProvider: boolean;
+  /** Begræns tabellen til 792 px og centrér den midt på siden */
+  limitWidth: boolean;
   /** Hvordan leverancekortene vises. */
   deliveryCard: DeliveryCard;
 }
@@ -181,6 +183,7 @@ export const DEFAULT_CONFIG: TableConfig = {
   featureRowActions: true,
   showPayeeNames: false,
   showOtherProvider: false,
+  limitWidth: false,
   deliveryCard: 'elevated',
 };
 
@@ -214,8 +217,8 @@ export const PRESETS: Record<PresetId, Partial<TableConfig>> = {
   mvp: {
     showPayeeNames: true,
     container: 'card',
-    detailMode: 'inline',
-    cellSelection: true,
+    detailMode: 'side-full',
+    cellSelection: false,
     inlineEdit: true,
     density: 'standard',
     cardsOnSmallScreens: true,

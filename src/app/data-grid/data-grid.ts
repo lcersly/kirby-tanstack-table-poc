@@ -22,6 +22,8 @@ import { TransactionsTableComponent } from './transactions-table';
 import { DeliveriesComponent } from './deliveries';
 import { TransactionsService } from './transactions';
 import { TableSettingsComponent } from './table-settings';
+import { PayeeCheckSettingsComponent } from './payee-check-settings';
+import { AdministrationComponent } from './administration';
 
 interface NavItem {
   label: string;
@@ -51,6 +53,7 @@ const ACTIVE_CHILD = 'Godkend betalinger';
     PageContentComponent,
     PaymentsTableComponent,
     DeliveriesComponent,
+    AdministrationComponent, PayeeCheckSettingsComponent,
     TabNavigationComponent,
     TabNavigationItemComponent,
   ],
@@ -59,6 +62,7 @@ const ACTIVE_CHILD = 'Godkend betalinger';
 })
 export class DataGrid {
   readonly ButtonSize = ButtonSize;
+  readonly page = signal<'payments' | 'administration' | 'payee-check-settings'>('payments');
   readonly paymentsTab = signal(0);
   readonly showDeliveries = computed(
     () => this.paymentsTab() === 1 && !['empty', 'error', 'transactions'].includes(this.tableConfig.config().dataset),
@@ -103,6 +107,12 @@ export class DataGrid {
   readonly formatAmount = formatAmount;
   readonly formatDate = formatDate;
 
+  /** Tilbage-knappen: fra en administrationsside til oversigten */
+  goBack() {
+    if (this.page() === 'payee-check-settings') this.page.set('administration');
+    else this.closeDetail();
+  }
+
   closeDetail() {
     this.payments.pageDetailId.set(null);
   }
@@ -144,6 +154,16 @@ export class DataGrid {
 
   readonly activeChild = ACTIVE_CHILD;
   readonly expanded = signal<ReadonlySet<string>>(new Set(['Betal og overfør']));
+
+  /** Åbner en side fra menuen. Punkter uden side gør ikke noget i prototypen. */
+  open(item: NavItem) {
+    if (item.children) this.toggle(item);
+    else if (item.label === 'Administration') this.page.set('administration');
+  }
+
+  openChild(child: string) {
+    if (child === ACTIVE_CHILD) this.page.set('payments');
+  }
 
   toggle(item: NavItem) {
     this.expanded.update((s) => {

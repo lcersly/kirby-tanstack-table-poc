@@ -227,7 +227,7 @@
         }
         @if (hasPanelContent() && showSummary() && panelCollapsed()) {
           <button kirby-button class="panel-toggle icon-only" attentionLevel="2" aria-label="Vis summering" title="Vis summering" [showIconOnly]="true" (click)="panelCollapsed.set(false)">
-            <app-sf-icon name="sidebar-right" [size]="24" style="color: var(--kirby-black-contrast)"></app-sf-icon>
+            <app-sf-icon name="sidebar-right" [size]="24"></app-sf-icon>
           </button>
         }
         @if (hasFilters()) {

@@ -13,8 +13,9 @@
           <li>
             <a
               href="#"
-              (click)="$event.preventDefault(); item.children ? toggle(item) : null"
+              (click)="$event.preventDefault(); open(item)"
               [class.toggle]="item.children"
+              [class.active]="item.label === 'Administration' && page() === 'administration'"
               [attr.aria-expanded]="item.children ? expanded().has(item.label) : null"
             >
               <kirby-icon [name]="item.icon"></kirby-icon>
@@ -33,9 +34,9 @@
                   <li>
                     <a
                       href="#"
-                      (click)="$event.preventDefault()"
-                      [class.active]="child === activeChild"
-                      [attr.aria-current]="child === activeChild ? 'page' : null"
+                      (click)="$event.preventDefault(); openChild(child)"
+                      [class.active]="child === activeChild && page() === 'payments'"
+                      [attr.aria-current]="child === activeChild && page() === 'payments' ? 'page' : null"
                       >{{ child }}</a
                     >
                   </li>
@@ -55,7 +56,7 @@
       </div>
     </nav>
 
-    <main class="content" [class.bleed]="bleed()">
+    <main class="content" [class.bleed]="bleed()" [attr.data-narrow]="page() === 'payee-check-settings' || page() === 'administration' ? '' : null">
       <div class="mobile-nav">
         <kirby-menu [buttonSize]="ButtonSize.SM" aria-label="Menu">
           @for (item of navItems; track item.label) {
@@ -67,18 +68,18 @@
       </div>
 
       <kirby-page
-        [toolbarTitle]="isTransactions() ? txs.account().name : (detail()?.recipient ?? 'Godkend betalinger')"
-        [hideBackButton]="!detail()"
+        [toolbarTitle]="page() === 'payee-check-settings' ? 'Tjek af beløbsmodtager' : page() === 'administration' ? 'Administration' : isTransactions() ? txs.account().name : (detail()?.recipient ?? 'Godkend betalinger')"
+        [hideBackButton]="page() === 'administration' || (page() === 'payments' && !detail())"
         defaultBackHref="/"
-        (backButtonClick)="closeDetail()"
+        (backButtonClick)="goBack()"
         maxWidth="full"
       >
         <kirby-header
           class="data-header"
-          [title]="isTransactions() ? txs.account().name : (detail()?.recipient ?? 'Godkend betalinger')"
+          [title]="page() === 'payee-check-settings' ? 'Tjek af beløbsmodtager' : page() === 'administration' ? 'Administration' : isTransactions() ? txs.account().name : (detail()?.recipient ?? 'Godkend betalinger')"
           [value]="isTransactions() ? formatAmount(txs.account().balance) : null"
           [valueUnit]="isTransactions() ? txs.account().currency : null"
-          [subtitle1]="isTransactions() ? 'Beløb til rådighed ' + formatAmount(txs.account().balance + txs.account().credit) + ' ' + txs.account().currency : (detail() ? formatAmount(detail()!.amount) + ' ' + detail()!.currency + ' · ' + formatDate(detail()!.date) : null)"
+          [subtitle1]="page() === 'payee-check-settings' ? 'Indstil tjek af beløbsmodtager for betalingsleverancer' : page() === 'administration' ? 'Her kan du oprette brugere og administrere virksomhedens adgange og fuldmagter' : isTransactions() ? 'Beløb til rådighed ' + formatAmount(txs.account().balance + txs.account().credit) + ' ' + txs.account().currency : (detail() ? formatAmount(detail()!.amount) + ' ' + detail()!.currency + ' · ' + formatDate(detail()!.date) : null)"
           [subtitle2]="isTransactions() ? txs.account().owner + ' · ' + txs.account().number : null"
         >
           <ng-template kirbyHeaderTitleActionIcon>
@@ -94,7 +95,8 @@
             }
           </ng-template>
           <ng-template kirbyHeaderActions>
-            @if (detail(); as p) {
+            @if (page() !== 'payments') {
+            } @else if (detail(); as p) {
               <kirby-action-group>
                 <button kirby-button attentionLevel="1" [disabled]="!canApprove(p)" (click)="payments.approve(p)">
                   Godkend
@@ -116,7 +118,11 @@
           </ng-template>
         </kirby-header>
         <kirby-page-content>
-          @if (tableConfig.config().dataset === 'empty') {
+          @if (page() === 'administration') {
+            <app-administration (open)="page.set($event)"></app-administration>
+          } @else if (page() === 'payee-check-settings') {
+            <app-payee-check-settings></app-payee-check-settings>
+          } @else if (tableConfig.config().dataset === 'empty') {
             <!-- [OPEN POINT: Kirby har ingen separat message state med decoration; bruger kirby-empty-state med ikonet swap] -->
             <kirby-card class="empty-card">
               <kirby-empty-state iconName="swap" title="Ingen betalinger" subtitle="Der er ingen betalinger, på de konti, du har adgang til.">

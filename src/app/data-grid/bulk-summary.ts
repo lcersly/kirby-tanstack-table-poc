@@ -10,6 +10,7 @@ import { SectionHeaderComponent } from '@kirbydesign/designsystem/section-header
 import { ModalController } from '@kirbydesign/designsystem/modal';
 import { ItemComponent } from '@kirbydesign/designsystem/item';
 import { Container } from './table-config';
+import { showCheckExplanation } from './check-explain';
 import { CHECK_COLORS, CHECK_ICONS, Payment, RecipientCheck, accountCurrency, canApprove, canStop, convert, formatAmount } from './payments';
 
 type CheckGroupKey = RecipientCheck;
@@ -94,14 +95,14 @@ interface TotalRow {
     </kirby-header>
 
     <section class="group">
-      <kirby-section-header><h4 heading>Modtagertjek</h4>
+      <kirby-section-header><h4 heading>Tjek af beløbsmodtager</h4>
         <span detail>Vælg betalinger uden match for at godkende dem</span></kirby-section-header>
       <div class="panel-list">
         @for (g of visibleGroups(); track g.key) {
           <kirby-item>
-            <kirby-avatar slot="start" size="xs" [class]="g.color">
-              <kirby-icon [name]="g.icon"></kirby-icon>
-            </kirby-avatar>
+            <kirby-avatar slot="start" size="xs" class="avatar-button" [class]="g.color" role="button" tabindex="0" [attr.aria-label]="'Forklaring: ' + g.label" (click)="explain(g.key)" (keydown.enter)="explain(g.key)" (keydown.space)="explain(g.key); $event.preventDefault()">
+                <kirby-icon [name]="g.icon"></kirby-icon>
+              </kirby-avatar>
             <div class="item-text">
               <div class="kirby-text-normal">{{ g.label }}</div>
               <div class="kirby-text-small muted">{{ counts()[g.key] }} stk. • {{ groupAmount(g.key) }}</div>
@@ -169,11 +170,10 @@ interface TotalRow {
       background-color: var(--toolbar-base);
       min-height: var(--kirby-spacing-xxxl);
       padding: 0 var(--kirby-spacing-s);
-      border-bottom: 1px solid transparent;
-      transition: background-color 50ms linear;
+      border-bottom: var(--kirby-stroke-xs) solid transparent;
+      transition: border-color 50ms linear;
       &.scrolled {
-        background-color: color-mix(in srgb, var(--kirby-black) 1.1%, var(--toolbar-base));
-        border-bottom-color: var(--kirby-medium);
+        border-bottom-color: var(--kirby-color-border-base-silent);
         transition-duration: var(--kirby-transition-duration-quick);
       }
       @media (min-width: 768px) {
@@ -228,6 +228,13 @@ interface TotalRow {
       kirby-section-header {
         margin-bottom: 0;
       }
+    }
+    .avatar-button {
+      cursor: pointer;
+    }
+    .avatar-button:focus-visible {
+      outline: 2px solid var(--kirby-color-border-focus, currentColor);
+      outline-offset: 2px;
     }
     .item-text > div {
       white-space: nowrap;
@@ -326,6 +333,10 @@ export class BulkSummaryComponent {
   @Output() approve = new EventEmitter<number[]>();
 
   private readonly modalController = inject(ModalController);
+
+  explain(check: RecipientCheck) {
+    showCheckExplanation(this.modalController, check);
+  }
   readonly formatAmount = formatAmount;
   readonly hasForeign = computed(() => this.included().some((p) => p.currency !== 'DKK'));
 

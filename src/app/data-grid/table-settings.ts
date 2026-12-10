@@ -137,6 +137,16 @@ interface Option<T> {
           <kirby-card class="rows">
             <ng-container *ngTemplateOutlet="selectRow; context: { $implicit: 'Ramme', options: containerOptions, key: 'container' }"></ng-container>
           </kirby-card>
+          <ng-container *ngTemplateOutlet="labelHeader; context: { $implicit: 'Bredde' }"></ng-container>
+          <div class="presets">
+            <kirby-segmented-control
+              mode="chip"
+              aria-label="Bredde"
+              [items]="widthItems"
+              [selectedIndex]="cfg().limitWidth ? 1 : 0"
+              (selectedIndexChange)="update('limitWidth', $event === 1)"
+            ></kirby-segmented-control>
+          </div>
           <ng-container *ngTemplateOutlet="labelHeader; context: { $implicit: 'Kolonner og rækker' }"></ng-container>
           <kirby-card class="rows">
             <ng-container *ngTemplateOutlet="selectRow; context: { $implicit: 'Tjekbokse', options: checkboxOptions, key: 'checkboxSize' }"></ng-container>
@@ -313,6 +323,7 @@ export class TableSettingsComponent {
 
   readonly cfg = this.service.config;
   readonly group = signal<GroupId | null>(null);
+  readonly widthItems = [{ id: 'full', text: 'Fuld bredde' }, { id: 'limited', text: '792 px, centreret' }];
   readonly datasetItems: { id: Dataset; text: string }[] = [
     { id: 'payments', text: 'Betalinger' },
     { id: 'transactions', text: 'Kontobevægelser' },
@@ -403,6 +414,7 @@ export class TableSettingsComponent {
     { value: 'none', label: 'Ingen detaljer' },
     { value: 'side-nonmodal', label: 'Sidepanel (ikke-modalt)' },
     { value: 'side-modal', label: 'Sidepanel (modalt)' },
+    { value: 'side-full', label: 'Sidepanel・Fuld højde・Ikke-modalt' },
     { value: 'modal', label: 'Modal' },
     { value: 'inline', label: 'Inline-panel' },
     { value: 'page', label: 'Ny side' },

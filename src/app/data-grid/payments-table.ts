@@ -177,6 +177,7 @@ const ACTION_STEPS = [
 const DISCLOSURE_WIDTH = 56;
 const INLINE_PANEL_WIDTH = 400;
 const WIDE_PANEL_WIDTH = 520;
+const FULL_PANEL_WIDTH = 420;
 const PAGE_SIZE = 20;
 const VIRTUAL_BUFFER = 8;
 const ROW_HEIGHTS = { compact: 32, standard: 44, spacious: 64 } as const;
@@ -213,6 +214,7 @@ const ROW_HEIGHTS = { compact: 32, standard: 44, spacious: 64 } as const;
     '[class.on-plain]': "cfg().container === 'canvas'",
     '[class.on-card]': "cfg().container === 'card'",
     '[class.on-stroked]': "cfg().container === 'stroked-card'",
+    '[class.limit-width]': 'cfg().limitWidth',
     '[class.on-canvas]': "cfg().container !== 'card'",
   },
   templateUrl: './payments-table.html',
@@ -261,7 +263,9 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
   /** Summeringspanelet kan skjules til en lille snip, uden at rækkernes markering fjernes */
   readonly panelCollapsed = signal(false);
   readonly inlineOpen = computed(
-    () => (this.bulkOpen() && !this.panelCollapsed()) || (this.detailMode() === 'inline' && this.detailPayment() !== undefined),
+    () =>
+      this.detailMode() !== 'side-full' &&
+      ((this.bulkOpen() && !this.panelCollapsed()) || (this.detailMode() === 'inline' && this.detailPayment() !== undefined)),
   );
   /** Pladsen, tabellen regner med til panelet. */
   readonly layoutPanel = signal(0);
@@ -270,6 +274,12 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
       !this.bulkOpen() &&
       (this.detailMode() === 'side-modal' || this.detailMode() === 'side-nonmodal') &&
       this.detailPayment() !== undefined,
+  );
+  /** Sidepanel i fuld højde, som skubber resten af siden til siden */
+  readonly fullOpen = computed(
+    () =>
+      this.detailMode() === 'side-full' &&
+      (this.bulkOpen() ? !this.panelCollapsed() : this.detailPayment() !== undefined),
   );
   readonly pageDetailId = this.service.pageDetailId;
   readonly pageOpen = computed(
@@ -836,6 +846,10 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
 
   constructor() {
     effect(() => {
+      if (this.fullOpen()) document.body.style.setProperty('--detail-push', `${FULL_PANEL_WIDTH}px`);
+      else document.body.style.removeProperty('--detail-push');
+    });
+    effect(() => {
       const w = this.inlineOpen() ? this.panelWidth() : 0;
       this.layoutPanel.set(w);
     });
@@ -1102,6 +1116,7 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
   }
 
   ngOnDestroy() {
+    document.body.style.removeProperty('--detail-push');
     document.removeEventListener('scroll', this.onScroll, true);
     this.innerScroll?.removeEventListener('scroll', this.onScroll);
     this.observer?.disconnect();

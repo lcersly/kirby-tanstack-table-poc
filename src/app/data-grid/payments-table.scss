@@ -8,6 +8,11 @@
   --kirby-card-border: 1px solid var(--divider-color);
 }
 
+:host(.limit-width) {
+  max-width: 792px;
+  margin-inline: auto;
+}
+
 :host(.on-card) {
   --divider-color: var(--kirby-color-border-base-quiet, #dadada);
 }
@@ -731,6 +736,22 @@ tr.active-row,
   }
 }
 
+// Sidepanel i fuld højde: fastgjort til skærmens højre kant, mens resten af siden får margin
+// (se .content i app.scss) og dermed bliver smallere
+.full-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: min(420px, 100vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--kirby-background-color);
+  border-left: 1px solid var(--kirby-color-border-base-quiet, #dadada);
+}
+
 .scrim {
   position: absolute;
   inset: 0;
@@ -876,34 +897,16 @@ tr.active-row,
   }
 }
 
-// Knapper med attention level 3 følger rækkens baggrund:
-// grå på hvid baggrund, hvid på grå baggrund (canvas eller markeret/aktiv række)
-.table-scroll,
-.cards {
-  --btn3-bg: var(--kirby-dark-overlay);
-
-  ::ng-deep button.attention-level3 {
-    --kirby-button-background-color: var(--btn3-bg);
-  }
-}
-
 :host(.on-canvas) .table-scroll.zebra tbody tr.alt:not(.selected):not(.active-row):not(.clickable:hover) {
   --row-bg: var(--kirby-white);
-  --btn3-bg: var(--kirby-dark-overlay);
 }
 
-:host(.on-card) .table-scroll.zebra tbody tr.alt:not(.selected):not(.active-row):not(.clickable:hover) {
-  --btn3-bg: var(--kirby-white);
-}
 
 // På canvas er der ingen ramme, så en vandret linje øverst afgrænser tabellen og inline-panelet samlet
 :host(.on-plain) .stage {
   border-top: var(--stage-top-border, 1px solid var(--divider-color));
 }
 
-:host(.on-canvas) .table-scroll {
-  --btn3-bg: var(--kirby-white);
-}
 
 :host(.on-canvas) {
   .table-scroll,
@@ -921,23 +924,17 @@ tr.active-row,
 // Hover, markeret og aktiv række skifter baggrund og dermed knappernes tema
 :host(.on-canvas) .table-scroll:not(.hl-cell) tbody tr.clickable:hover {
   --row-bg: var(--hover-bg);
-  --btn3-bg: var(--kirby-dark-overlay);
 }
 
 :host(.on-card) .table-scroll:not(.hl-cell) tbody tr.clickable:hover {
   --row-bg: var(--hover-bg);
-  --btn3-bg: var(--kirby-white);
 }
 
 :host(.on-canvas) .table-scroll.hl-cell tbody tr.clickable:hover:not(.selected):not(.active-row),
 :host(.on-card) .table-scroll.hl-cell tbody tr.clickable:hover:not(.selected):not(.active-row) {
   --row-bg: var(--hover-bg);
-  --btn3-bg: var(--kirby-white);
 }
 
-:host(.on-canvas) .table-scroll.hl-cell tbody tr.clickable:hover:not(.selected):not(.active-row) {
-  --btn3-bg: var(--kirby-dark-overlay);
-}
 
 // Med celle-markering får rækken en svag hover, og cellen under musen en tydeligere
 :host(.on-canvas) .table-scroll.hl-cell tbody tr.clickable td:not(.col-select):not(.col-actions):hover,
@@ -950,13 +947,9 @@ tr.active-row,
 :host(.on-canvas) .table-scroll tbody tr.selected,
 :host(.on-canvas) .table-scroll tbody tr.active-row {
   --row-bg: var(--select-bg);
-  --btn3-bg: var(--kirby-white);
 }
 
 .card.selected,
-.card.active-row {
-  --btn3-bg: var(--kirby-white);
-}
 
 // Med zebrastriber bevarer markerede rækker forskellen mellem lige og ulige rækker:
 // samme tint, men blandet med rækkens egen farve (canvas: ulige rækker er canvas, kort: lige rækker er canvas)
@@ -1020,7 +1013,6 @@ tr.spacer {
   padding: 0 var(--kirby-spacing-xxs) 0 var(--kirby-spacing-s);
   border-radius: var(--kirby-border-radius-pill, 999px);
   background-color: var(--kirby-black);
-  color: var(--kirby-black-contrast);
   font-size: var(--kirby-font-size-xs);
   white-space: nowrap;
 
@@ -1073,7 +1065,23 @@ tr.spacer {
   .row-tools {
     float: right;
     flex-wrap: nowrap;
-    margin: 0 0 0 var(--kirby-spacing-s);
+    margin: var(--kirby-spacing-xxxs) 0 0 var(--kirby-spacing-s);
+    gap: var(--kirby-spacing-xxs);
+    --tool-size: 28px;
+    .search,
+    .search input,
+    ::ng-deep button {
+      height: var(--tool-size);
+      min-height: var(--tool-size);
+    }
+    ::ng-deep button {
+      width: var(--tool-size);
+      margin: 0;
+      min-width: var(--tool-size);
+    }
+    .search {
+      flex-basis: 240px;
+    }
   }
   .row-quick {
     display: flow-root;
@@ -1110,7 +1118,6 @@ tr.spacer {
 
     &.selected {
       background-color: var(--kirby-black);
-      color: var(--kirby-black-contrast);
     }
     button {
       display: inline-flex;
@@ -1142,12 +1149,8 @@ tr.spacer {
   }
   .panel-toggle {
     flex: 0 0 auto;
-    width: 40px;
-    min-width: 40px;
     padding: 0;
-    color: var(--kirby-black-contrast);
     app-sf-icon {
-      color: var(--kirby-black-contrast);
       width: 24px;
       height: 24px;
       scale: 1 !important;
