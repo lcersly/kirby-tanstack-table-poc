@@ -7,11 +7,11 @@ import { FlagComponent } from '@kirbydesign/designsystem/flag';
 import { ItemComponent } from '@kirbydesign/designsystem/item';
 import { COMPONENT_PROPS, ModalController } from '@kirbydesign/designsystem/modal';
 import { PageTitleComponent } from '@kirbydesign/designsystem/page';
-import { CHECK_COLORS, CHECK_ICONS, Payee, RecipientCheck } from './payments';
+import { showPayeeCheckHelp } from './payee-check-help';
+import { CHECK_COLORS, CHECK_ICONS, CHECK_TEXTS, Payee, RecipientCheck } from './payments';
 
 interface CheckCopy {
   flag: string;
-  headline: string;
   text: string;
 }
 
@@ -19,29 +19,24 @@ interface CheckCopy {
 const COPY: Record<RecipientCheck, CheckCopy> = {
   Match: {
     flag: 'Match',
-    headline: '',
-    text: 'Modtagers navn svarer til vores oplysninger om den registrerede kontoejer',
+    text: 'Det angivne modtagernavn matcher med ejeren på det angivne kontonummer',
   },
-  'Tæt match': { flag: 'Tæt match', headline: '', text: '' },
+  'Tæt match': { flag: 'Tæt match', text: '' },
   'Intet match': {
     flag: 'Intet match',
-    headline: 'Navn for kort',
-    text: 'Indtastet navn på modtager svarer ikke til kontoejers navn. Kontakt modtager for at bekræfte dine oplysninger.',
+    text: 'Det angivne modtagernavn matcher ikke med ejeren på det angivne kontonummer',
   },
   'Ikke muligt': {
-    flag: 'Modtagertjek ikke muligt',
-    headline: '',
+    flag: 'Tjek af beløbsmodtager ikke muligt',
     text: 'Det er ikke muligt at tjekke modtagers oplysninger hos modtagers bank',
   },
   'Anden udbyder': {
-    flag: 'Svar fra modtagertjek ikke tilgængeligt',
-    headline: '',
+    flag: 'Svar fra tjek af beløbsmodtager ikke tilgængeligt',
     text: 'Betalingen er oprettet hos en anden udbyder',
   },
   'Modtagertjek fravalgt': {
-    flag: 'Modtagertjek fravalgt',
-    headline: '',
-    text: 'Modtagertjek er fravalgt på betalingsleverancer',
+    flag: 'Tjek af beløbsmodtager fravalgt',
+    text: 'Tjek af beløbsmodtager er fravalgt på betalingsleverancer',
   },
 };
 
@@ -50,15 +45,17 @@ const COPY: Record<RecipientCheck, CheckCopy> = {
   selector: 'app-payee-check-dialog',
   imports: [ButtonComponent, CardComponent, IconComponent, EmptyStateComponent, FlagComponent, ItemComponent, PageTitleComponent],
   template: `
-    <kirby-page-title>Modtagertjek</kirby-page-title>
+    <kirby-page-title>Tjek af beløbsmodtager</kirby-page-title>
     <article>
       <kirby-empty-state [iconName]="icon" [class]="color"></kirby-empty-state>
       <kirby-flag [themeColor]="color">{{ copy.flag }}</kirby-flag>
+      @if (explain) {
+        <div class="message"><p>{{ explainText }}</p></div>
+      } @else {
       @if (payee.recipientCheck === 'Tæt match') {
         <div class="message">
           <p>
-            Indtastet navn på modtager <strong>{{ showNames ? payee.name : payee.number }}</strong>
-            {{ isPayee ? 'svarer kun delvist til' : 'svarer ikke helt til' }} kontoejers navn
+            Det angivne modtagernavn <strong>{{ showNames ? payee.name : payee.number }}</strong> matcher delvist med ejeren på det angivne kontonummer
           </p>
           @if (!showNames) {
             <p>Kontakt en medarbejder, som har adgang til gemte lønmodtagere for flere oplysninger.</p>
@@ -74,10 +71,7 @@ const COPY: Record<RecipientCheck, CheckCopy> = {
         }
       } @else {
         <div class="message">
-          @if (isPayee && copy.headline) {
-            <strong>{{ copy.headline }}</strong>
-          }
-          <p>{{ !isPayee && payee.recipientCheck === 'Intet match' ? 'Modtager svarer ikke til kontoejers navn. Kontakt modtager for at bekræfte dine oplysninger.' : copy.text }}</p>
+          <p>{{ copy.text }}</p>
           @if (showsInput && !showNames) {
             <p>Kontakt en medarbejder, som har adgang til gemte lønmodtagere for flere oplysninger.</p>
           }
@@ -98,17 +92,11 @@ const COPY: Record<RecipientCheck, CheckCopy> = {
         }
       }
 
-      @if (payee.recipientCheck === 'Match') {
-        <button kirby-button attentionLevel="3" size="sm" (click)="close()">
-          <kirby-icon name="information-decoration"></kirby-icon>
-          Læs mere
-        </button>
-      } @else {
-        <p class="disclaimer">
-          Vær opmærksom på, at det ikke er sikkert, du kan få dine penge tilbage, hvis du sender dem til en forkert konto.
-          <a href="javascript:void(0)">Læs mere</a>
-        </p>
       }
+      <button kirby-button attentionLevel="3" size="sm" (click)="showHelp()">
+        <kirby-icon name="help-decoration"></kirby-icon>
+        Læs mere
+      </button>
     </article>
   `,
   styles: `
@@ -132,7 +120,6 @@ const COPY: Record<RecipientCheck, CheckCopy> = {
     section {
       margin-top: var(--kirby-spacing-m);
     }
-    .disclaimer,
     article > button {
       margin-top: var(--kirby-spacing-m);
     }
@@ -177,22 +164,24 @@ const COPY: Record<RecipientCheck, CheckCopy> = {
     .card ::ng-deep * {
       background-color: transparent;
     }
-    .disclaimer {
-      font-size: var(--kirby-font-size-xs);
-      color: var(--kirby-text-color-semi-dark);
-    }
   `,
 })
 export class PayeeCheckDialogComponent {
   private readonly modal = inject(ModalController);
-  private readonly props = inject<{ payee: Payee; showNames: boolean; isPayee?: boolean }>(COMPONENT_PROPS);
+  private readonly props = inject<{ payee: Payee; showNames: boolean; isPayee?: boolean; explain?: boolean }>(COMPONENT_PROPS);
   readonly payee = this.props.payee;
   readonly showNames = this.props.showNames;
   readonly isPayee = this.props.isPayee ?? true;
+  readonly explain = this.props.explain ?? false;
+  readonly explainText = CHECK_TEXTS[this.props.payee.recipientCheck];
   readonly copy = COPY[this.payee.recipientCheck];
   readonly icon = CHECK_ICONS[this.payee.recipientCheck];
   readonly color = CHECK_COLORS[this.payee.recipientCheck];
   readonly showsInput = this.payee.recipientCheck === 'Intet match';
+
+  showHelp() {
+    showPayeeCheckHelp(this.modal);
+  }
 
   close(result?: boolean) {
     this.modal.hideTopmost(result);
