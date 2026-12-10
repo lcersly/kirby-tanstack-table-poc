@@ -1,0 +1,13 @@
+{
+  "name": "protected-payment-demo",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "firebase-functions": "7.4.0"
+  }
+}

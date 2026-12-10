@@ -35,6 +35,14 @@ automatically to Firebase Hosting. The deployment path and Firebase Console
 rollback instructions are documented in
 [docs/firebase-hosting.md](docs/firebase-hosting.md).
 
+The deployed demo requires HTTP Basic Auth with username `demo` and one shared
+password. A Node.js function checks the password before serving any HTML,
+JavaScript, styles, fonts, icons, or SPA route. Hosting publishes no application
+files directly. Local `npm run prototype` stays unauthenticated.
+Before the first protected deployment, complete the manual billing, secret,
+budget and IAM setup in [the Hosting guide](docs/firebase-hosting.md#manual-setup-before-merging).
+Blaze free allowances can cover this small demo, but do not guarantee zero cost.
+
 ## Checks and dependency upgrades
 
 Use Node.js 22.22.3 and npm 11.16.0, as pinned in `.nvmrc` and `package.json`.
@@ -42,6 +50,7 @@ Run the same checks as CI:
 
 ```sh
 npm ci --registry=https://registry.npmjs.org
+npm ci --prefix functions --registry=https://registry.npmjs.org
 npm run lint
 npm test
 npm run build
