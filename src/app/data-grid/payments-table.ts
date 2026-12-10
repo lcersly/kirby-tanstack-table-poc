@@ -1112,7 +1112,21 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
     const visible = `${this.innerScroll?.clientHeight || window.innerHeight}px`;
     if (el.style.getPropertyValue('--scroll-h') !== visible) el.style.setProperty('--scroll-h', visible);
     if (el.style.getPropertyValue('--toolbar-h') !== v) el.style.setProperty('--toolbar-h', v);
+    this.markWrappedRows(el);
     this.updatePanelHeight();
+  }
+
+  // Hurtigfiltrene får en divider foroven, når de er ombrudt til en ny linje under søg og knapper
+  private markWrappedRows(el: HTMLElement) {
+    const tools = el.querySelector<HTMLElement>('.row-tools');
+    const quick = el.querySelector<HTMLElement>('.row-quick');
+    if (!tools || !quick) return;
+    quick.classList.remove('wrapped');
+    tools.classList.remove('wrapped-below');
+    if (quick.getBoundingClientRect().top >= tools.getBoundingClientRect().bottom - 1) {
+      quick.classList.add('wrapped');
+      tools.classList.add('wrapped-below');
+    }
   }
 
   ngOnDestroy() {

@@ -1089,9 +1089,22 @@ tr.spacer {
     max-width: 100%;
     margin: calc(-1 * var(--kirby-spacing-xs)) 0 var(--kirby-spacing-s) -4px;
   }
+  // Dividers mellem rækkerne, når indholdet ombrydes i flere linjer
+  .row-quick.wrapped {
+    margin: 0 calc(-1 * var(--kirby-spacing-s)) var(--kirby-spacing-s);
+    padding: 0 var(--kirby-spacing-s) 0 calc(var(--kirby-spacing-s) - 4px);
+    width: auto;
+    max-width: none;
+    border-top: 1px solid var(--divider-color);
+  }
+  .row-tools.wrapped-below {
+    margin-bottom: var(--kirby-spacing-xxs);
+  }
   .row-saved {
     clear: both;
-    margin-bottom: var(--kirby-spacing-s);
+    margin: 0 calc(-1 * var(--kirby-spacing-s)) var(--kirby-spacing-s);
+    padding: var(--kirby-spacing-s) var(--kirby-spacing-s) 0;
+    border-top: 1px solid var(--divider-color);
   }
   .quick {
     flex: 0 0 auto;
