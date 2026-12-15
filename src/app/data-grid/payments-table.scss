@@ -3,7 +3,7 @@
   position: relative;
   width: 100%;
   // Skillelinjer følger underlaget: canvas (light) og hævet kort (white)
-  --divider-color: var(--kirby-color-border-base-quiet, #dadada);
+  --divider-color: var(--kirby-color-border-base-silent);
   --highlight-color: var(--kirby-focus-ring-color);
   --kirby-card-border: 1px solid var(--divider-color);
 }
@@ -14,7 +14,7 @@
 }
 
 :host(.on-card) {
-  --divider-color: var(--kirby-color-border-base-quiet, #dadada);
+  --divider-color: var(--kirby-color-border-base-silent);
 }
 
 // Markering har sin egen farve (en meget lys tint af tertiary), så den adskiller sig fra zebrastriberne
@@ -303,7 +303,7 @@
   tr.child-row:not(.selected):not(.active-row) td {
     background-color: var(--kirby-background-color);
     color: var(--kirby-text-color-semi-dark);
-    --divider-color: var(--kirby-color-border-base-quiet, #dadada);
+    --divider-color: var(--kirby-color-border-base-silent);
   }
 
   th[data-col='attachments'] .th-inner {
@@ -655,6 +655,7 @@ tr.active-row,
 .inline-panel > app-bulk-summary,
 .inline-panel > app-transactions-summary {
   min-width: 400px;
+  min-height: 0;
 }
 
 .side-panel {
@@ -707,11 +708,11 @@ tr.active-row,
   position: fixed;
   inset: 0;
   z-index: 1000;
-  --divider-color: var(--kirby-color-border-base-quiet, #dadada);
+  --divider-color: var(--kirby-color-border-base-silent);
   pointer-events: none;
 
   &.is-card {
-    --divider-color: var(--kirby-color-border-base-quiet, #dadada);
+    --divider-color: var(--kirby-color-border-base-silent);
   }
 
   .scrim {
@@ -749,7 +750,7 @@ tr.active-row,
   overflow-y: auto;
   overscroll-behavior: contain;
   background-color: var(--kirby-background-color);
-  border-left: 1px solid var(--kirby-color-border-base-quiet, #dadada);
+  border-left: 1px solid var(--kirby-color-border-base-silent);
 }
 
 .scrim {
@@ -1049,7 +1050,15 @@ tr.spacer {
   z-index: 3;
   background-color: var(--toolbar-bg, var(--kirby-background-color));
   display: flow-root;
-  padding: var(--kirby-spacing-s) var(--kirby-spacing-s) 0;
+  --toolbar-min: var(--kirby-spacing-xxxl);
+  --tool-size: var(--kirby-spacing-l);
+  --tool-pad: calc((var(--toolbar-min) - var(--tool-size)) / 2);
+  box-sizing: border-box;
+  min-height: var(--toolbar-min);
+  padding: 0 var(--kirby-spacing-s);
+  @media (min-width: 768px) {
+    --toolbar-min: var(--kirby-spacing-xxxxxl);
+  }
   border-bottom: 1px solid var(--divider-color);
 
   // Hver række ombrydes for sig, så rækkerne altid ligger i samme rækkefølge
@@ -1065,9 +1074,8 @@ tr.spacer {
   .row-tools {
     float: right;
     flex-wrap: nowrap;
-    margin: var(--kirby-spacing-xxxs) 0 0 var(--kirby-spacing-s);
+    margin: var(--tool-pad) 0 0 var(--kirby-spacing-s);
     gap: var(--kirby-spacing-xxs);
-    --tool-size: 28px;
     .search,
     .search input,
     ::ng-deep button {
@@ -1078,6 +1086,7 @@ tr.spacer {
       width: var(--tool-size);
       margin: 0;
       min-width: var(--tool-size);
+      --kirby-icon-font-size: var(--kirby-spacing-s);
     }
     .search {
       flex-basis: 240px;
@@ -1087,7 +1096,7 @@ tr.spacer {
     display: flow-root;
     width: max-content;
     max-width: 100%;
-    margin: calc(-1 * var(--kirby-spacing-xs)) 0 var(--kirby-spacing-s) -4px;
+    margin: calc(var(--tool-pad) - var(--kirby-spacing-xs) - var(--kirby-spacing-xxxs)) 0 var(--kirby-spacing-s) -4px;
   }
   // Dividers mellem rækkerne, når indholdet ombrydes i flere linjer
   .row-quick.wrapped {
@@ -1098,7 +1107,7 @@ tr.spacer {
     border-top: 1px solid var(--divider-color);
   }
   .row-tools.wrapped-below {
-    margin-bottom: var(--kirby-spacing-xxs);
+    margin-bottom: var(--tool-pad);
   }
   .row-saved {
     clear: both;
@@ -1112,6 +1121,7 @@ tr.spacer {
   // Badges sidder uden for knapperne og blev klippet af rullebeholderen
   .quick ::ng-deep ion-segment {
     padding-top: var(--kirby-spacing-s);
+    min-height: calc(var(--segment-height) + var(--kirby-spacing-s) + var(--kirby-spacing-xxxs));
     padding-right: var(--kirby-spacing-m);
   }
   .saved-chips {
@@ -1164,8 +1174,8 @@ tr.spacer {
     flex: 0 0 auto;
     padding: 0;
     app-sf-icon {
-      width: 24px;
-      height: 24px;
+      width: 16px;
+      height: 16px;
       scale: 1 !important;
       margin: 0 !important;
     }

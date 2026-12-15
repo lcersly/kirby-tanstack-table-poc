@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ViewChild, computed, inject, signal } from '@angular/core';
-import { AvatarComponent } from '@kirbydesign/designsystem/avatar';
 import { ButtonComponent } from '@kirbydesign/designsystem/button';
 import { CardComponent } from '@kirbydesign/designsystem/card';
 import { DropdownComponent } from '@kirbydesign/designsystem/dropdown';
@@ -9,11 +8,12 @@ import { COMPONENT_PROPS, ModalController } from '@kirbydesign/designsystem/moda
 import { PageTitleComponent } from '@kirbydesign/designsystem/page';
 import { EmptyStateComponent } from '@kirbydesign/designsystem/empty-state';
 import { IconComponent } from '@kirbydesign/designsystem/icon';
+import { MenuComponent } from '@kirbydesign/designsystem/menu';
 import { ItemComponent } from '@kirbydesign/designsystem/item';
+import { SegmentItem, SegmentedControlComponent } from '@kirbydesign/designsystem/segmented-control';
 import { SectionHeaderComponent } from '@kirbydesign/designsystem/section-header';
-import { FlagComponent } from '@kirbydesign/designsystem/flag';
 import { ApproveCheckModalComponent } from './approve-check-modal';
-import { CHECK_ICONS, Payment, PaymentStatus, createPayments, formatAmount } from './payments';
+import { Payment, PaymentStatus, createPayments, formatAmount } from './payments';
 import { TableConfigService } from './table-config';
 import { PaymentsTableComponent } from './payments-table';
 
@@ -132,8 +132,17 @@ function buildDeliveries(): Delivery[] {
   }
   // Eksempler i november: en leverance med afviste og en med stoppede betalinger
   const nov = list.filter((d) => d.date.getFullYear() === TODAY.getFullYear() && d.date.getMonth() === TODAY.getMonth());
+  // Den første leverance i standardperioden har alle fire typer, der ikke kan godkendes
+  if (nov[0]) {
+    setBlocked(nov[0], 'Godkendte', 'Gennemført', 6, 'success');
+    setBlocked(nov[0], 'Fejl', 'Fejl', 2, 'warning');
+    setBlocked(nov[0], 'Afviste', 'Afvist', 3, 'danger');
+    setBlocked(nov[0], 'Stoppede', 'Stoppet', 4, 'danger');
+  }
   if (nov[2]) setBlocked(nov[2], 'Afviste', 'Afvist', 3, 'danger');
   if (nov[3]) setBlocked(nov[3], 'Stoppede', 'Stoppet', 4, 'danger');
+  // Eksempler på leverancer uden betalinger, der kan godkendes
+  for (const d of [nov[2], nov[3]]) if (d) clearPending(d);
   // Eksempler på leverancer, hvor modtagertjek er fravalgt for hele leverancen
   for (const d of [nov[1], nov[4], list[list.length - 1 - 40]]) if (d) d.checkExempt = true;
   return list;
@@ -151,6 +160,15 @@ function recalc(d: Delivery) {
 function setBlocked(d: Delivery, label: string, status: PaymentStatus, count: number, tone: Tone) {
   d.blocked = d.blocked.filter((l) => l.label !== label);
   d.blocked.unshift({ label, statuses: [status], count, tone, amount: count * 2350 });
+  recalc(d);
+}
+
+/** Gør en leverance færdigbehandlet, så ingen betalinger kan godkendes */
+function clearPending(d: Delivery) {
+  d.pending = [];
+  if (!d.blocked.some((l) => l.label === 'Godkendte')) {
+    d.blocked.push({ label: 'Godkendte', statuses: ['Gennemført'], count: 6, amount: 6 * 2150, tone: 'success' });
+  }
   recalc(d);
 }
 
@@ -301,6 +319,7 @@ export class DeliveryActivitiesModalComponent {
 })
 export class MonthPickerModalComponent {
   private readonly modal = inject(ModalController);
+  private readonly onlyPending = inject<{ onlyPending: boolean } | null>(COMPONENT_PROPS, { optional: true })?.onlyPending ?? false;
   readonly years = Array.from({ length: 5 }, (_, i) => String(TODAY.getFullYear() - i));
   readonly yearIndex = signal(0);
   readonly months = computed(() => {
@@ -310,7 +329,7 @@ export class MonthPickerModalComponent {
       .map((m, index) => ({
         index,
         label: m.charAt(0).toUpperCase() + m.slice(1),
-        empty: !DELIVERIES.some((d) => d.date.getFullYear() === year && d.date.getMonth() === index),
+        empty: !DELIVERIES.some((d) => d.date.getFullYear() === year && d.date.getMonth() === index && (!this.onlyPending || d.pendingCount > 0)),
       }))
       .reverse();
   });
@@ -324,19 +343,20 @@ export class MonthPickerModalComponent {
 @Component({
   selector: 'app-deliveries',
   imports: [
-    AvatarComponent,
+    SegmentedControlComponent,
     ButtonComponent,
     CardComponent,
     DropdownComponent,
     EmptyStateComponent,
-    FlagComponent,
     SectionHeaderComponent,
     IconComponent,
     ItemComponent,
+    MenuComponent,
     ListItemTemplateDirective,
     NgTemplateOutlet,
   ],
   template: `
+    <div class="filters">
     <kirby-dropdown
       #dd
       class="period"
@@ -365,73 +385,78 @@ export class MonthPickerModalComponent {
         </kirby-item>
       </ng-template>
     </kirby-dropdown>
+    <kirby-segmented-control
+      class="status"
+      size="md"
+      aria-label="Vis leverancer"
+      [items]="statusItems"
+      [selectedIndex]="statusIndex()"
+      (selectedIndexChange)="statusIndex.set($event)"
+    ></kirby-segmented-control>
+    </div>
 
     <div class="list">
       @for (d of visible(); track d.number) {
         <kirby-card [variant]="cfg().deliveryCard" class="delivery">
-          <kirby-item class="head" [selectable]="true" disclosure="arrow-more" (click)="show(d)">
-            <kirby-icon slot="start" name="signed-document"></kirby-icon>
+          <kirby-item class="head" [selectable]="true" role="button" [attr.aria-expanded]="isOpen(d)" (click)="toggle(d)">
             <div class="item-text">
-              <div class="kirby-text-normal">{{ d.number }}</div>
+              <div class="kirby-text-normal title">Leverance {{ d.number }}</div>
               <div class="kirby-text-small muted">{{ dateText(d.date) }} • {{ d.sender }}</div>
             </div>
             <div slot="end" class="head-end">
-              <span class="kirby-text-small muted">{{ d.loaded }} betalinger indlæst til {{ amount(d.loadedAmount) }}</span>
-              @if (d.checkExempt) {
-                <kirby-flag size="xs" themeColor="semi-light">
-                  <span class="flag-content"><kirby-icon [name]="exemptIcon" />Modtagertjek fravalgt</span>
-                </kirby-flag>
-              }
+              <div class="kirby-text-normal">{{ amount(d.loadedAmount) }} DKK</div>
+              <div class="kirby-text-small muted">{{ d.loaded }} {{ d.loaded === 1 ? 'indlæst betaling' : 'indlæste betalinger' }}</div>
             </div>
+            <span slot="end" class="toggle"><kirby-icon [name]="isOpen(d) ? 'arrow-up' : 'arrow-down'"></kirby-icon></span>
           </kirby-item>
 
+          <div class="collapse" [class.open]="isOpen(d)" [attr.inert]="isOpen(d) ? null : ''">
+          <div class="collapse-inner">
           <div class="body">
-              <div class="columns">
-                @if (d.pending.length) {
-                  <section>
-                    <kirby-section-header><h4 heading class="sr-only">Til godkendelse</h4><span label>Til godkendelse</span></kirby-section-header>
-                    <kirby-card variant="outlined" class="lines">
-                      @for (l of d.pending; track l.label) {
-                        <ng-container *ngTemplateOutlet="row; context: { $implicit: l, d: d }"></ng-container>
-                      }
-                      <kirby-item [selectable]="true" disclosure="arrow-more" (click)="showLines(d, d.pending, 'I alt')">
-                        <kirby-avatar slot="start" size="xs" [text]="'' + d.pendingCount" class="neutral"></kirby-avatar>
-                        <div class="item-text">
-                          <div class="kirby-text-normal">I alt</div>
-                          <div class="kirby-text-small muted">{{ d.pendingCount }} betalinger</div>
-                        </div>
-                        <strong slot="end" class="amount">{{ amount(d.pendingAmount) }}</strong>
-                      </kirby-item>
-                    </kirby-card>
-                  </section>
-                } @else {
-                  <section>
-                    <kirby-section-header><h4 heading class="sr-only">Til godkendelse</h4><span label>Til godkendelse</span></kirby-section-header>
-                    <kirby-card variant="outlined" class="no-approvable">
-                      <kirby-empty-state
-                        title="Ingen betalinger kan godkendes"
-                        subtitle="Det kan skyldes fejl, afviste, stoppede eller godkendte betalinger"
-                      ></kirby-empty-state>
-                    </kirby-card>
-                  </section>
-                }
-                @if (d.blocked.length) {
-                  <section>
-                    <kirby-section-header><h4 heading class="sr-only">Kan ikke godkendes</h4><span label>Kan ikke godkendes</span></kirby-section-header>
-                    <kirby-card variant="outlined" class="lines">
-                      @for (l of d.blocked; track l.label) {
+              @if (d.blocked.length) {
+                <div class="columns">
+                  @for (col of blockedColumns(d); track $index) {
+                    <kirby-card variant="outlined" class="lines blocked">
+                      @for (l of col; track l.label) {
                         <ng-container *ngTemplateOutlet="row; context: { $implicit: l, d: d }"></ng-container>
                       }
                     </kirby-card>
-                  </section>
-                }
-              </div>
-              <!-- [OPEN POINT: Hvad Stop alle og Godkend alle gør bagefter, er ikke beskrevet] -->
+                  }
+                </div>
+              }
+              @if (d.pending.length) {
+                <kirby-card variant="outlined" class="lines pending">
+                  <kirby-item [selectable]="true" disclosure="arrow-more" (click)="showLines(d, d.pending, 'Afventer godkendelse')">
+                    <div class="item-text">
+                      <div class="kirby-text-normal total">Til godkendelse</div>
+                    </div>
+                    <div slot="end" class="head-end">
+                      <strong class="amount">{{ amount(d.pendingAmount) }}</strong>
+                      <div class="kirby-text-small muted">{{ d.pendingCount }} {{ d.pendingCount === 1 ? 'betaling' : 'betalinger' }}</div>
+                    </div>
+                  </kirby-item>
+                </kirby-card>
+              } @else {
+                <kirby-card variant="outlined" class="lines pending">
+                  <kirby-item>
+                    <div class="item-text">
+                      <div class="kirby-text-normal total">Til godkendelse</div>
+                    </div>
+                    <strong slot="end">Ingen betalinger til godkendelse</strong>
+                  </kirby-item>
+                </kirby-card>
+              }
+              <!-- [OPEN POINT: Hvad Stop og Godkend gør bagefter, er ikke beskrevet] -->
               <div class="actions">
-                <button kirby-button attentionLevel="1" [disabled]="!d.pendingCount" (click)="approve(d)">Godkend alle</button>
-                <button kirby-button attentionLevel="3" [disabled]="!d.pendingCount" (click)="stopAll(d)">Stop alle</button>
-                <button kirby-button attentionLevel="3" (click)="showActivities(d)">Aktiviteter</button>
+                <button kirby-button attentionLevel="1" [disabled]="!d.pendingCount" (click)="approve(d)">Godkend</button>
+                <button kirby-button attentionLevel="3" [disabled]="!d.pendingCount" (click)="stopAll(d)">Stop</button>
+                <kirby-menu placement="bottom-start">
+                  <kirby-item (click)="show(d)">Vis alle betalinger</kirby-item>
+                  <kirby-item (click)="showActivities(d)">Aktiviteter</kirby-item>
+                </kirby-menu>
               </div>
+          </div>
+          </div>
           </div>
         </kirby-card>
       } @empty {
@@ -442,13 +467,15 @@ export class MonthPickerModalComponent {
     </div>
 
     <ng-template #row let-l let-d="d">
-      <kirby-item [selectable]="true" disclosure="arrow-more" (click)="showLines(d, [l], lineLabel(l))">
-        <kirby-avatar slot="start" size="xs" [text]="'' + l.count" [class]="l.tone"></kirby-avatar>
+      <kirby-item [selectable]="true" disclosure="arrow-more" [class.done]="l.tone === 'success'" (click)="showLines(d, [l], lineLabel(l))">
+        <span slot="start" class="tile" [class]="'tile ' + iconFor(l).tone"><kirby-icon [name]="iconFor(l).name"></kirby-icon></span>
         <div class="item-text">
           <div class="kirby-text-normal">{{ lineLabel(l) }}</div>
+        </div>
+        <div slot="end" class="head-end">
+          <span class="amount">{{ amount(l.amount) }}</span>
           <div class="kirby-text-small muted">{{ l.count }} {{ l.count === 1 ? 'betaling' : 'betalinger' }}</div>
         </div>
-        <span slot="end" class="amount">{{ amount(l.amount) }}</span>
       </kirby-item>
     </ng-template>
   `,
@@ -457,7 +484,7 @@ export class MonthPickerModalComponent {
       margin-inline: auto;
       padding-top: var(--kirby-spacing-m);
       display: block;
-      max-width: 1080px;
+      max-width: 768px;
     }
     .period {
       display: block;
@@ -476,16 +503,45 @@ export class MonthPickerModalComponent {
     .head {
       --kirby-item-background: transparent;
     }
+    .title {
+      font-weight: bold;
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--kirby-color-border-base-quiet, #dadada);
+      border-radius: 50%;
+      margin-inline-start: var(--kirby-spacing-s);
+    }
+    .tile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--kirby-color-border-base-quiet, #dadada);
+      border-radius: var(--kirby-border-radius-m, 8px);
+      background: var(--kirby-white);
+      color: var(--kirby-text-color-semi-dark);
+    }
+    .tile.danger { color: var(--kirby-danger-shade); }
+    .tile.warning { color: var(--kirby-warning-shade); }
+    .tile.success { color: var(--kirby-success-shade); }
+    .blocked {
+      background: var(--kirby-background-color);
+    }
+    .pending {
+      --kirby-item-background: transparent;
+      margin-top: var(--kirby-spacing-s);
+    }
     .head-end {
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: var(--kirby-spacing-xxs);
-    }
-    .flag-content {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--kirby-spacing-xxs);
+      text-align: end;
     }
     .sr-only {
       position: absolute;
@@ -498,15 +554,34 @@ export class MonthPickerModalComponent {
     .divider {
       border-top: 1px solid var(--kirby-color-border-base-quiet, #dadada);
     }
+    .collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .collapse.open {
+      grid-template-rows: 1fr;
+    }
+    .collapse-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .collapse {
+        transition: none;
+      }
+    }
     .body {
-      padding: var(--kirby-spacing-s) var(--kirby-spacing-m) var(--kirby-spacing-m);
-      border-top: 1px solid var(--kirby-color-border-base-quiet, #dadada);
+      padding: 0 var(--kirby-spacing-m) var(--kirby-spacing-m);
     }
     .columns {
       display: grid;
       grid-template-columns: 1fr;
-      gap: var(--kirby-spacing-m);
+      gap: var(--kirby-spacing-s);
       align-items: start;
+    }
+    .actions kirby-menu {
+      margin: 0;
     }
     @media (min-width: 768px) {
       .columns {
@@ -522,7 +597,8 @@ export class MonthPickerModalComponent {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-start;
-      gap: var(--kirby-spacing-xs);
+      align-items: center;
+      gap: var(--kirby-spacing-s);
       margin-top: var(--kirby-spacing-m);
       button {
         margin: 0;
@@ -537,18 +613,25 @@ export class MonthPickerModalComponent {
     .amount {
       white-space: nowrap;
     }
-    kirby-avatar {
-      --kirby-avatar-color: var(--kirby-black);
-      --kirby-avatar-background-color: var(--kirby-semi-light);
-      &.success {
-        --kirby-avatar-background-color: var(--kirby-success-tint);
+    .done {
+      --kirby-item-color: var(--kirby-text-color-semi-dark);
+      .kirby-text-normal,
+      .amount {
+        color: var(--kirby-text-color-semi-dark);
       }
-      &.warning {
-        --kirby-avatar-background-color: var(--kirby-warning-tint);
-      }
-      &.danger {
-        --kirby-avatar-background-color: var(--kirby-danger-tint);
-      }
+    }
+    .total {
+      font-weight: bold;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--kirby-spacing-m);
+      margin-bottom: var(--kirby-spacing-m);
+    }
+    .filters .period {
+      margin-bottom: 0;
     }
   `,
 })
@@ -559,6 +642,21 @@ export class DeliveriesComponent {
   @ViewChild(DropdownComponent) private dropdown?: DropdownComponent;
   private readonly custom = signal<{ year: number; month: number } | null>(null);
   readonly periodIndex = signal(2);
+  readonly statusItems: SegmentItem[] = [
+    { id: 'pending', text: 'Til godkendelse' },
+    { id: 'all', text: 'Alle' },
+  ];
+  readonly statusIndex = signal(0);
+  // Kun én leverance er foldet ud ad gangen, som standard den seneste
+  readonly open = signal<number | null>(DELIVERIES[0]?.number ?? null);
+
+  isOpen(d: Delivery) {
+    return this.open() === d.number;
+  }
+
+  toggle(d: Delivery) {
+    this.open.set(this.isOpen(d) ? null : d.number);
+  }
 
   readonly periodLabels = computed(() => {
     const c = this.custom();
@@ -570,6 +668,11 @@ export class DeliveriesComponent {
 
   readonly visible = computed(() => {
     this.revision();
+    const onlyPending = this.statusIndex() === 0;
+    return this.inPeriod().filter((d) => !onlyPending || d.pendingCount > 0);
+  });
+
+  private readonly inPeriod = computed(() => {
     const labels = this.periodLabels();
     const c = this.custom();
     const idx = this.periodIndex();
@@ -595,7 +698,7 @@ export class DeliveriesComponent {
       if (this.dropdown) this.dropdown.selectedIndex = this.periodIndex();
     });
     this.modal.showModal(
-      { component: MonthPickerModalComponent, flavor: 'modal', size: 'medium', customHeight: '640px' },
+      { component: MonthPickerModalComponent, flavor: 'modal', size: 'medium', customHeight: '640px', componentProps: { onlyPending: this.statusIndex() === 0 } },
       (choice?: { year: number; month: number }) => {
         if (!choice) return;
         const isStandard = choice.year === TODAY.getFullYear() && [8, 9, 10].includes(choice.month);
@@ -635,6 +738,24 @@ export class DeliveriesComponent {
     this.showLines(d, [...d.blocked, ...d.pending], `Leverance ${d.number}`);
   }
 
+  blockedColumns(d: Delivery) {
+    const half = Math.ceil(d.blocked.length / 2);
+    return [d.blocked.slice(0, half), d.blocked.slice(half)].filter((c) => c.length);
+  }
+
+  iconFor(l: DeliveryLine): { name: string; tone: string } {
+    switch (l.label) {
+      case 'Fejl':
+        return { name: 'close', tone: 'danger' };
+      case 'Afviste':
+        return { name: 'warning-decoration', tone: 'warning' };
+      case 'Godkendte':
+        return { name: 'checkmark-selected', tone: 'success' };
+      default:
+        return { name: 'blocked', tone: 'neutral' };
+    }
+  }
+
   lineLabel(l: DeliveryLine) {
     const singular: Record<string, string> = { Stoppede: 'Stoppet', Afviste: 'Afvist', Godkendte: 'Godkendt' };
     return l.count === 1 && singular[l.label] ? singular[l.label] : l.label;
@@ -650,8 +771,6 @@ export class DeliveriesComponent {
       componentProps: { title, payments: paymentsFor(d, lines) },
     });
   }
-
-  readonly exemptIcon = CHECK_ICONS['Modtagertjek fravalgt'];
 
   stopAll(d: Delivery) {
     this.modal.showAlert(
