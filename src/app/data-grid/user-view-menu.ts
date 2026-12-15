@@ -23,6 +23,7 @@ const DENSITIES: { value: Density; label: string }[] = [
   template: `
     <button
       kirby-button
+      size="sm"
       attentionLevel="3"
       aria-label="Tilpas visning"
       title="Tilpas visning"

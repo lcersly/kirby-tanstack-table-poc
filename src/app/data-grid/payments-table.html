@@ -433,8 +433,8 @@
           <app-user-view-menu #userMenu [class.hidden]="!userMenu.any()"></app-user-view-menu>
         }
         @if (cfg().featureShare) {
-          <kirby-menu class="share-menu" placement="bottom-end" [buttonSize]="ButtonSize.MD">
-            <button kirby-button attentionLevel="3" aria-label="Del data" title="Del data">
+          <kirby-menu class="share-menu" placement="bottom-end" [buttonSize]="ButtonSize.SM">
+            <button kirby-button size="sm" attentionLevel="3" aria-label="Del data" title="Del data">
               <kirby-icon name="share"></kirby-icon>
             </button>
             <kirby-item (click)="exportAllExcel()">Eksporter til Excel</kirby-item>
@@ -444,8 +444,8 @@
           </kirby-menu>
         }
         @if (bulkOpen() && panelCollapsed()) {
-          <button kirby-button class="panel-toggle icon-only" attentionLevel="2" aria-label="Vis summering" title="Vis summering" [showIconOnly]="true" (click)="panelCollapsed.set(false)">
-            <app-sf-icon name="sidebar-right" [size]="24"></app-sf-icon>
+          <button kirby-button class="panel-toggle icon-only" size="sm" attentionLevel="2" aria-label="Vis summering" title="Vis summering" [showIconOnly]="true" (click)="panelCollapsed.set(false)">
+            <app-sf-icon name="sidebar-right" [size]="16"></app-sf-icon>
           </button>
         }
         </div>
@@ -454,6 +454,7 @@
           <kirby-segmented-control
             class="quick"
             mode="chip"
+            size="sm"
             aria-label="Hurtigfiltre"
             [items]="quickItems()"
             [selectedIndex]="quickIndex()"
