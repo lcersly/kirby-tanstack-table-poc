@@ -407,7 +407,9 @@ export class MonthPickerModalComponent {
               <div class="kirby-text-normal">{{ amount(d.loadedAmount) }} DKK</div>
               <div class="kirby-text-small muted">{{ d.loaded }} {{ d.loaded === 1 ? 'indlæst betaling' : 'indlæste betalinger' }}</div>
             </div>
-            <span slot="end" class="toggle"><kirby-icon [name]="isOpen(d) ? 'arrow-up' : 'arrow-down'"></kirby-icon></span>
+            <button slot="end" kirby-button attentionLevel="3" size="xs" class="toggle" tabindex="-1" [attr.aria-label]="isOpen(d) ? 'Fold ind' : 'Fold ud'">
+              <kirby-icon [name]="isOpen(d) ? 'arrow-up' : 'arrow-down'"></kirby-icon>
+            </button>
           </kirby-item>
 
           <div class="collapse" [class.open]="isOpen(d)" [attr.inert]="isOpen(d) ? null : ''">
@@ -502,19 +504,13 @@ export class MonthPickerModalComponent {
     }
     .head {
       --kirby-item-background: transparent;
+      padding: var(--kirby-spacing-s) 17px var(--kirby-spacing-s) 25px;
     }
     .title {
       font-weight: bold;
     }
     .toggle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      border: 1px solid var(--kirby-color-border-base-quiet, #dadada);
-      border-radius: 50%;
-      margin-inline-start: var(--kirby-spacing-s);
+      margin: 0 0 0 var(--kirby-spacing-s);
     }
     .tile {
       display: inline-flex;
