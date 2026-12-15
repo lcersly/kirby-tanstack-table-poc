@@ -7,6 +7,10 @@
 /bazel-out
 /src/app/prototype/demo-commit.generated.ts
 /public/demo-version.json
+/functions/public/
+/functions/node_modules/
+/functions/.env*
+/functions/.secret*
 
 # Node
 /node_modules
