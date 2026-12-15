@@ -1,5 +1,4 @@
 import console from 'node:console';
-import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
@@ -8,53 +7,13 @@ import { URL, fileURLToPath } from 'node:url';
 const siteUrl = new URL('https://kirby-tanstack-table-poc.web.app/');
 const fetch = globalThis.fetch;
 
-function createProtectedFetch(password, fetchImpl) {
-  if (typeof password !== 'string' || password.length === 0) {
-    throw new Error('DEMO_PASSWORD is required to verify the protected deployment.');
-  }
-  const authorization = `Basic ${Buffer.from(`demo:${password}`).toString('base64')}`;
-  const incorrectAuthorization = `Basic ${Buffer.from(`demo:${password}x`).toString('base64')}`;
-
-  async function expectUnauthorized(url, headers = {}) {
-    const response = await fetchImpl(url, { headers, redirect: 'error' });
-    if (
-      response.status !== 401 ||
-      !/^Basic /i.test(response.headers.get('www-authenticate') ?? '') ||
-      !response.headers.get('cache-control')?.includes('no-store')
-    ) {
-      throw new Error(
-        `Expected an uncached Basic Auth 401 for ${url.pathname} (HTTP ${response.status}).`,
-      );
-    }
-  }
-
-  return async (url) => {
-    await expectUnauthorized(url);
-    await expectUnauthorized(url, { Authorization: incorrectAuthorization });
-    const response = await fetchImpl(url, {
-      headers: { Authorization: authorization },
-      redirect: 'error',
-    });
-    if (response.status !== 200 || !response.headers.get('cache-control')?.includes('no-store')) {
-      throw new Error(
-        `Expected an uncached authenticated 200 for ${url.pathname} (HTTP ${response.status}).`,
-      );
-    }
-    // Check again after a successful request to catch shared-cache leaks.
-    await expectUnauthorized(url);
-    return response;
-  };
-}
-
 export async function verifyPublicDeployment({
   siteUrl,
   expectedIdentity,
-  password,
   fetchImpl = globalThis.fetch,
 }) {
-  const protectedFetch = createProtectedFetch(password, fetchImpl);
   async function getPublicPage(url) {
-    const response = await protectedFetch(url);
+    const response = await fetchImpl(url);
     if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
       throw new Error(
         `Public page verification failed for ${url.pathname} (HTTP ${response.status}).`,
@@ -73,7 +32,7 @@ export async function verifyPublicDeployment({
   }
 
   const identityUrl = new URL('/demo-version.json', siteUrl);
-  const identityResponse = await protectedFetch(identityUrl);
+  const identityResponse = await fetchImpl(identityUrl);
   if (!identityResponse.ok) {
     throw new Error(`Public build identity verification failed (HTTP ${identityResponse.status}).`);
   }
@@ -114,7 +73,7 @@ export async function verifyPublicDeployment({
     }
     visitedScripts.add(scriptUrl.href);
 
-    const response = await protectedFetch(scriptUrl);
+    const response = await fetchImpl(scriptUrl);
     if (!response.ok) {
       throw new Error(`Public JavaScript bundle verification failed (HTTP ${response.status}).`);
     }
@@ -141,9 +100,20 @@ export async function verifyPublicDeployment({
 }
 
 async function inspectLiveRelease() {
-  const protectedFetch = createProtectedFetch(process.env.DEMO_PASSWORD, fetch);
-  const rootResponse = await protectedFetch(siteUrl);
-  const identityResponse = await protectedFetch(new URL('/demo-version.json', siteUrl));
+  const rootResponse = await fetch(siteUrl);
+  const identityResponse = await fetch(new URL('/demo-version.json', siteUrl));
+  if (identityResponse.status === 404) {
+    console.info(
+      `Observed Firebase root HTTP ${rootResponse.status}; no public demo release marker exists.`,
+    );
+    return;
+  }
+
+  if (!identityResponse.ok) {
+    throw new Error(
+      `Could not inspect the live Firebase release marker (HTTP ${identityResponse.status}).`,
+    );
+  }
 
   const identity = await identityResponse.json();
   if (
@@ -181,9 +151,9 @@ async function runCli() {
   ) {
     throw new Error('The checked artifact contains an invalid demo version marker.');
   }
-  await verifyPublicDeployment({ siteUrl, expectedIdentity, password: process.env.DEMO_PASSWORD });
+  await verifyPublicDeployment({ siteUrl, expectedIdentity });
   console.info(
-    `Verified Basic Auth on the root, payment deep link, marker and bundles for commit ${expectedIdentity.shortCommit} with Kirby ${expectedIdentity.kirbyVersion}.`,
+    `Verified public root and payment deep link for commit ${expectedIdentity.shortCommit} with Kirby ${expectedIdentity.kirbyVersion}.`,
   );
 }
 

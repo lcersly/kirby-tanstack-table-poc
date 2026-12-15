@@ -35,8 +35,6 @@ export default tseslint.config(
       'dist/**',
       '.angular/**',
       'node_modules/**',
-      'functions/node_modules/**',
-      'functions/public/**',
       'src/app/prototype/demo-commit.generated.ts',
     ],
   },
