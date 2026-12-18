@@ -178,11 +178,7 @@ interface Option<T> {
         @case ('actions') {
           <ng-container *ngTemplateOutlet="pageHeader; context: { $implicit: 'Handlinger', label: 'Vælg hvordan handlinger på hver række skal vises' }"></ng-container>
           <kirby-card class="rows">
-            <ng-container *ngTemplateOutlet="toggleRow; context: { $implicit: 'Overflow', checked: cfg().actionsOverflow, change: setOverflow }"></ng-container>
-          </kirby-card>
-          <ng-container *ngTemplateOutlet="labelHeader; context: { $implicit: 'Hvis overflow er slået fra' }"></ng-container>
-          <kirby-card class="rows">
-            <ng-container *ngTemplateOutlet="selectRow; context: { $implicit: 'Tving visning', options: actionsForceOptions, key: 'actionsForce' }"></ng-container>
+            <ng-container *ngTemplateOutlet="selectRow; context: { $implicit: 'Præsentation', options: actionsForceOptions, key: 'actionsForce' }"></ng-container>
           </kirby-card>
         }
         @case ('loading') {
@@ -384,7 +380,7 @@ export class TableSettingsComponent {
       case 'columns':
         return c.columnOverflow === 'scroll' ? 'Rulning' : 'Skjul kolonner';
       case 'actions':
-        return c.actionsOverflow ? 'Overflow' : this.labelOf(this.actionsForceOptions, c.actionsForce);
+        return this.labelOf(this.actionsForceOptions, c.actionsForce);
       case 'loading':
         return this.labelOf(this.loadingOptions, c.loading);
       case 'cells':
@@ -405,6 +401,8 @@ export class TableSettingsComponent {
     { value: 'auto', label: 'Dynamisk' },
     { value: 'icon', label: 'Ikonknapper' },
     { value: 'full', label: 'Knapper med ikon og tekst' },
+    { value: 'group', label: 'Handlingsgruppe' },
+    { value: 'menu', label: 'Overflow' },
   ];
   readonly noActionOptions: Option<NoActionStatusStyle>[] = [
     { value: 'text', label: 'Normal tekst' },
@@ -483,7 +481,6 @@ export class TableSettingsComponent {
     this.service.applyPreset(id);
   }
   readonly setUserChoice = (v: boolean) => this.update('userColumnChoice', v);
-  readonly setOverflow = (v: boolean) => this.update('actionsOverflow', v);
   readonly setStatusFlag = (v: boolean) => this.update('statusStyle', v ? 'flag' : 'text');
   readonly setCheckFlag = (v: boolean) => this.update('checkStyle', v ? 'flag' : 'avatar');
   readonly setCurrencyFlag = (v: boolean) => this.update('currencyStyle', v ? 'flag' : 'code');

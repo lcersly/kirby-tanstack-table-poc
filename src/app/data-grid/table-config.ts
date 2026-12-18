@@ -61,7 +61,7 @@ export type TextHandling = 'truncate' | 'wrap';
 export type PinnedColumns = 'none' | 'left' | 'both';
 export type StatusStyle = 'flag' | 'text';
 export type NoActionStatusStyle = 'text' | 'outline';
-export type ActionsForce = 'auto' | 'icon' | 'full';
+export type ActionsForce = 'auto' | 'icon' | 'full' | 'group' | 'menu';
 export type CheckStyle = 'flag' | 'avatar';
 export type DetailMode = 'none' | 'modal' | 'side-modal' | 'side-nonmodal' | 'side-full' | 'inline' | 'page';
 export type Container = 'canvas' | 'card' | 'stroked-card';
@@ -88,7 +88,6 @@ export interface TableConfig {
   /** Bilagsreference og Til konto kan redigeres direkte i tabellen. */
   inlineEdit: boolean;
   /** true = handlinger ligger altid i en overflow-menu. false = knapperne tilpasser sig pladsen. */
-  actionsOverflow: boolean;
   statusStyle: StatusStyle;
   noActionStatusStyle: NoActionStatusStyle;
   actionsForce: ActionsForce;
@@ -153,10 +152,9 @@ export const DEFAULT_CONFIG: TableConfig = {
   columnDividers: true,
   cellSelection: true,
   inlineEdit: true,
-  actionsOverflow: true,
   statusStyle: 'flag',
   noActionStatusStyle: 'text',
-  actionsForce: 'auto',
+  actionsForce: 'group',
   checkStyle: 'avatar',
   currencyStyle: 'flag',
   checkboxSize: 'xs',
