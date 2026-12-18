@@ -196,12 +196,17 @@
   max-width: calc(100vw - 2 * var(--kirby-spacing-s));
   user-select: none;
 
+  // Frosted glass: gennemsigtig baggrund med sløring af det, der ligger bagved
   ::ng-deep ion-item {
-    --background: var(--kirby-decoration-color-purple-10);
+    --background: transparent;
   }
   kirby-card {
-    --kirby-card-background-color: var(--kirby-decoration-color-purple-10);
-    background-color: var(--kirby-decoration-color-purple-10) !important;
+    --kirby-card-background-color: transparent;
+    background-color: color-mix(in srgb, var(--kirby-white) 35%, transparent) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid color-mix(in srgb, var(--kirby-white) 70%, transparent);
+    box-shadow: 0 8px 40px 4px color-mix(in srgb, var(--kirby-black) 18%, transparent);
   }
 
   .grab {
@@ -209,7 +214,7 @@
     align-items: center;
     cursor: grab;
     touch-action: none;
-    color: var(--kirby-decoration-color-purple-30);
+    color: var(--kirby-black);
 
     &:active {
       cursor: grabbing;
