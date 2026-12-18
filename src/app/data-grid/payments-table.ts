@@ -336,8 +336,7 @@ export class PaymentsTableComponent implements OnInit, OnDestroy, AfterViewCheck
     () => this.cfg().cardsOnSmallScreens && this.viewportWidth() < SMALL_SCREEN_MAX,
   );
 
-  readonly actionsDisplay = computed<'full' | 'label' | 'icon' | 'menu'>(() => {
-    if (this.cfg().actionsOverflow) return 'menu';
+  readonly actionsDisplay = computed<'full' | 'label' | 'icon' | 'menu' | 'group'>(() => {
     const forced = this.cfg().actionsForce;
     if (forced !== 'auto') return forced;
     const available = this.width() - this.layoutPanel();

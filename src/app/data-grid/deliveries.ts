@@ -1,3 +1,4 @@
+import { ToastController } from '@kirbydesign/designsystem/toast';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { ButtonComponent } from '@kirbydesign/designsystem/button';
@@ -12,6 +13,7 @@ import { MenuComponent } from '@kirbydesign/designsystem/menu';
 import { ItemComponent } from '@kirbydesign/designsystem/item';
 import { SegmentItem, SegmentedControlComponent } from '@kirbydesign/designsystem/segmented-control';
 import { SectionHeaderComponent } from '@kirbydesign/designsystem/section-header';
+import { SpinnerComponent } from '@kirbydesign/designsystem/spinner';
 import { ApproveCheckModalComponent } from './approve-check-modal';
 import { Payment, PaymentStatus, createPayments, formatAmount } from './payments';
 import { TableConfigService } from './table-config';
@@ -183,6 +185,17 @@ function stopPending(d: Delivery) {
   recalc(d);
 }
 
+/** Flytter betalinger, der afventer godkendelse, til "Godkendte" */
+function approvePending(d: Delivery) {
+  const moved = d.pending.reduce((n, l) => n + l.count, 0);
+  const amount = d.pending.reduce((n, l) => n + l.amount, 0);
+  const existing = d.blocked.find((l) => l.label === 'Godkendte');
+  d.blocked = d.blocked.filter((l) => l !== existing);
+  d.blocked.push({ label: 'Godkendte', statuses: ['Gennemført'], count: (existing?.count ?? 0) + moved, amount: (existing?.amount ?? 0) + amount, tone: 'success' });
+  d.pending = [];
+  recalc(d);
+}
+
 const DELIVERIES = buildDeliveries();
 
 function sameDay(a: Date, b: Date) {
@@ -196,23 +209,32 @@ const POOL = createPayments().filter((p) => p.recipientCheck !== 'Anden udbyder'
 function paymentsFor(d: Delivery, lines: DeliveryLine[]): Payment[] {
   const out: Payment[] = [];
   let cursor = (d.number * 7) % POOL.length;
+  const round = (n: number) => Math.round(n * 100) / 100;
   for (const l of [...d.blocked, ...d.pending]) {
-    for (let k = 0; k < l.count; k++) {
-      const base = POOL[cursor++ % POOL.length];
-      if (lines.includes(l)) {
-        const exempt = d.checkExempt;
-        out.push({
-          ...base,
-          id: d.number * 100 + out.length,
-          status: l.statuses[0],
-          children: undefined,
-          ...(exempt && {
-            recipientCheck: 'Modtagertjek fravalgt' as const,
-            payees: base.payees?.map((x) => ({ ...x, recipientCheck: 'Modtagertjek fravalgt' as const })),
-          }),
-        });
-      }
-    }
+    const bases = Array.from({ length: l.count }, () => POOL[cursor++ % POOL.length]);
+    if (!lines.includes(l)) continue;
+    // Beløbene skaleres, så betalingerne på linjen summer til linjens beløb
+    const factor = l.amount / bases.reduce((n, b) => n + b.amount, 0);
+    let rest = l.amount;
+    bases.forEach((base, k) => {
+      const amount = k === bases.length - 1 ? round(rest) : round(base.amount * factor);
+      rest -= amount;
+      const exempt = d.checkExempt;
+      out.push({
+        ...base,
+        id: d.number * 100 + out.length,
+        status: l.statuses[0],
+        children: undefined,
+        amount,
+        currency: 'DKK',
+        payees: base.payees?.map((x, i, all) => ({
+          ...x,
+          amount: i === all.length - 1 ? round(amount - all.slice(0, -1).reduce((n, y) => n + round(y.amount * (amount / base.amount)), 0)) : round(x.amount * (amount / base.amount)),
+          ...(exempt && { recipientCheck: 'Modtagertjek fravalgt' as const }),
+        })),
+        ...(exempt && { recipientCheck: 'Modtagertjek fravalgt' as const }),
+      });
+    });
   }
   return out;
 }
@@ -345,6 +367,7 @@ export class MonthPickerModalComponent {
   imports: [
     SegmentedControlComponent,
     ButtonComponent,
+    SpinnerComponent,
     CardComponent,
     DropdownComponent,
     EmptyStateComponent,
@@ -426,7 +449,17 @@ export class MonthPickerModalComponent {
                   }
                 </div>
               }
-              @if (d.pending.length) {
+              @if (isApproving(d)) {
+                <kirby-card variant="outlined" class="lines pending">
+                  <kirby-item role="status">
+                    <kirby-spinner slot="start"></kirby-spinner>
+                    <div class="item-text">
+                      <div class="kirby-text-normal total">{{ processing().get(d.number) === 'stop' ? 'Stopper...' : 'Godkender...' }}</div>
+                      <div class="kirby-text-small muted">{{ processing().get(d.number) === 'stop' ? 'Behandlingen af betalingerne kan tage et par minutter' : 'Godkendelsen af betalingerne kan tage et par minutter' }}</div>
+                    </div>
+                  </kirby-item>
+                </kirby-card>
+              } @else if (d.pending.length) {
                 <kirby-card variant="outlined" class="lines pending">
                   <kirby-item [selectable]="true" disclosure="arrow-more" (click)="showLines(d, d.pending, 'Afventer godkendelse')">
                     <div class="item-text">
@@ -450,8 +483,8 @@ export class MonthPickerModalComponent {
               }
               <!-- [OPEN POINT: Hvad Stop og Godkend gør bagefter, er ikke beskrevet] -->
               <div class="actions">
-                <button kirby-button attentionLevel="1" [disabled]="!d.pendingCount" (click)="approve(d)">Godkend</button>
-                <button kirby-button attentionLevel="3" [disabled]="!d.pendingCount" (click)="stopAll(d)">Stop</button>
+                <button kirby-button attentionLevel="1" [disabled]="!d.pendingCount || isApproving(d)" (click)="approve(d)">Godkend</button>
+                <button kirby-button attentionLevel="3" [disabled]="!d.pendingCount || isApproving(d)" (click)="stopAll(d)">Stop</button>
                 <kirby-menu placement="bottom-start">
                   <kirby-item (click)="show(d)">Vis alle betalinger</kirby-item>
                   <kirby-item (click)="showActivities(d)">Aktiviteter</kirby-item>
@@ -633,6 +666,7 @@ export class MonthPickerModalComponent {
 })
 export class DeliveriesComponent {
   private readonly modal = inject(ModalController);
+  private readonly toast = inject(ToastController);
   readonly cfg = inject(TableConfigService).config;
   readonly MORE = 'Vælg flere';
   @ViewChild(DropdownComponent) private dropdown?: DropdownComponent;
@@ -661,6 +695,7 @@ export class DeliveriesComponent {
   });
 
   private readonly revision = signal(0);
+  readonly processing = signal<Map<number, 'approve' | 'stop'>>(new Map());
 
   readonly visible = computed(() => {
     this.revision();
@@ -726,7 +761,29 @@ export class DeliveriesComponent {
       size: 'medium',
       customHeight: '820px',
       componentProps: { items: paymentsFor(d, d.pending) },
+    }, (approved?: boolean) => {
+      if (approved) this.startApproving(d);
     });
+  }
+
+  isApproving(d: Delivery) {
+    return this.processing().has(d.number);
+  }
+
+  /** Simulerer, at banken behandler godkendelsen i cirka 30 sekunder. [OPEN POINT: den reelle behandlingstid] */
+  private startApproving(d: Delivery, kind: 'approve' | 'stop' = 'approve') {
+    this.processing.update((m) => new Map(m).set(d.number, kind));
+    setTimeout(() => {
+      if (kind === 'stop') stopPending(d);
+      else approvePending(d);
+      this.processing.update((m) => {
+        const next = new Map(m);
+        next.delete(d.number);
+        return next;
+      });
+      this.revision.update((n) => n + 1);
+      this.toast.showToast({ message: `Leverance ${d.number} færdigbehandlet`, messageType: 'success', durationInMs: 4000 });
+    }, 30000);
   }
 
   /** Åbner betalingerne for en hel leverance */
@@ -779,8 +836,7 @@ export class DeliveriesComponent {
       },
       (confirmed) => {
         if (!confirmed) return;
-        stopPending(d);
-        this.revision.update((n) => n + 1);
+        this.startApproving(d, 'stop');
       },
     );
   }

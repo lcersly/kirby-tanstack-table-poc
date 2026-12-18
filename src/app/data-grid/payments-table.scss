@@ -505,6 +505,106 @@
   }
 }
 
+.actions-group.actions-group {
+  display: block;
+  // Tooltippen ligger uden for kortet
+  overflow: visible;
+
+  .actions-group-buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--kirby-spacing-xxs);
+    padding: var(--kirby-spacing-xs);
+  }
+
+  button[kirby-button] {
+    margin: 0;
+  }
+
+  kirby-menu {
+    display: flex;
+
+    ::ng-deep > div {
+      display: flex;
+
+      > button {
+        margin: 0;
+      }
+    }
+  }
+
+  // Kun stroke ved hover, ingen baggrund
+  button[kirby-button]:hover,
+  button[kirby-button]:active {
+    --kirby-button-background-color: transparent;
+  }
+
+  .icon-success {
+    color: var(--kirby-success-shade);
+  }
+
+  .icon-danger {
+    color: var(--kirby-danger-shade);
+  }
+
+  .icon-neutral {
+    color: var(--kirby-semi-dark-shade);
+  }
+
+  // Tooltip, som vises, når markøren hviler på knappen i et stykke tid
+  .tip {
+    position: relative;
+    display: inline-flex;
+
+    &::after {
+      content: attr(data-tip);
+      position: absolute;
+      top: calc(100% + var(--kirby-spacing-xs));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: var(--kirby-spacing-xxs) var(--kirby-spacing-xs);
+      border-radius: var(--kirby-border-radius);
+      background-color: var(--kirby-black);
+      color: var(--kirby-white);
+      font-size: var(--kirby-font-size-xs, 12px);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      z-index: 5;
+    }
+
+    // Den yderste tooltip ligger højrejusteret, så den ikke skæres af tabellens kant
+    &:last-child::after {
+      left: auto;
+      right: 0;
+      transform: none;
+    }
+
+    &:hover::after {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.15s ease 0.8s, visibility 0s linear 0.8s;
+    }
+  }
+
+  // I tabellen svæver kortet midt på delelinjen mellem rækken og rækken ovenover, så det ikke dækker cellerne
+  td > & {
+    position: absolute;
+    right: var(--kirby-spacing-xs);
+    top: 0;
+    transform: translateY(-50%);
+    z-index: 2;
+    visibility: hidden;
+  }
+}
+
+tr:hover td > .actions-group,
+tr:focus-within td > .actions-group,
+tr.active-row td > .actions-group {
+  visibility: visible;
+}
+
 .check-icon {
   display: inline-flex;
   align-items: center;

@@ -32,6 +32,59 @@
         </kirby-menu>
       </div>
     }
+    @case ('group') {
+      <kirby-card class="actions-group" role="group" [attr.aria-label]="'Handlinger for betaling til ' + p.recipient">
+        <div class="actions-group-buttons">
+        <span class="tip" data-tip="Godkend"><button
+          kirby-button
+          size="sm"
+          [showIconOnly]="true"
+          [noDecoration]="true"
+          attentionLevel="3"
+          [attr.aria-label]="'Godkend betaling til ' + p.recipient"
+          [disabled]="!canApprove(p)"
+          (click)="approve(p)"
+        >
+          <kirby-icon class="icon-success" name="checkmark-selected"></kirby-icon>
+        </button></span>
+        <span class="tip" data-tip="Stop"><button
+          kirby-button
+          size="sm"
+          [showIconOnly]="true"
+          [noDecoration]="true"
+          attentionLevel="3"
+          [attr.aria-label]="'Stop betaling til ' + p.recipient"
+          [disabled]="!canStop(p)"
+          (click)="stop(p)"
+        >
+          <kirby-icon class="icon-danger" name="close"></kirby-icon>
+        </button></span>
+        <span class="tip" data-tip="Rediger"><button
+          kirby-button
+          size="sm"
+          [showIconOnly]="true"
+          [noDecoration]="true"
+          attentionLevel="3"
+          [attr.aria-label]="'Rediger betaling til ' + p.recipient"
+          [disabled]="!canEdit(p)"
+        >
+          <kirby-icon class="icon-neutral" name="edit"></kirby-icon>
+        </button></span>
+        <span class="tip" data-tip="Flere handlinger"><kirby-menu placement="bottom-end">
+          <button
+            kirby-button
+            size="sm"
+            [showIconOnly]="true"
+            [noDecoration]="true"
+            [attr.aria-label]="'Flere handlinger for betaling til ' + p.recipient"
+          >
+            <kirby-icon class="icon-neutral" name="more"></kirby-icon>
+          </button>
+          <kirby-item [disabled]="detailMode() === 'none'" (click)="openDetail(p, $event)">Vis detaljer</kirby-item>
+        </kirby-menu></span>
+        </div>
+      </kirby-card>
+    }
     @default {
       <div class="actions">
         <button
